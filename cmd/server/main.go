@@ -5,8 +5,8 @@ import (
 	"os"
 
 	"github.com/joho/godotenv"
-	"github.com/plinphon/officer-form-backend.git/internal/db"
-	"github.com/plinphon/officer-form-backend.git/internal/server"
+	"github.com/plinphon/officer-form-backend/internal/db"
+	"github.com/plinphon/officer-form-backend/internal/server"
 )
 
 func main() {

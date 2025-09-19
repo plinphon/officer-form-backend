@@ -24,6 +24,10 @@ func NewService(repo *Repository, jwtSecret string, rtDuration time.Duration) *S
 	}
 }
 
+func (s *Service) GetUserByID(ctx context.Context, userID string) (*User, error) {
+	return s.repo.GetUserByID(ctx, userID)
+}
+
 func (s *Service) Register(ctx context.Context, email, password string) (*User, error) {
 	hashed, _ := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	user := &User{Email: email, Password: string(hashed)}
@@ -31,23 +35,23 @@ func (s *Service) Register(ctx context.Context, email, password string) (*User, 
 	return user, err
 }
 
-func (s *Service) Login(ctx context.Context, email, password string) (string, string, error) {
+func (s *Service) Login(ctx context.Context, email, password string) (string, User, string, error) {
 	user, err := s.repo.GetUserByEmail(ctx, email)
 	if err != nil {
-		return "", "", errors.New("invalid credentials")
+		return "", User{}, "", errors.New("invalid credentials")
 	}
 
 	if bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)) != nil {
-		return "", "", errors.New("invalid credentials")
+		return "", User{}, "", errors.New("invalid credentials")
 	}
 
-	accessToken, _ := s.generateAccessToken(user.ID)
-	refreshToken, _ := s.generateRefreshToken(ctx, user.ID)
+	accessToken, _ := s.GenerateAccessToken(user.ID)
+	refreshToken, _ := s.GenerateRefreshToken(ctx, user.ID)
 
-	return accessToken, refreshToken, nil
+	return accessToken, *user, refreshToken, nil
 }
 
-func (s *Service) generateAccessToken(userID string) (string, error) {
+func (s *Service) GenerateAccessToken(userID string) (string, error) {
 	claims := jwt.RegisteredClaims{
 		Subject:   userID,
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(15 * time.Minute)),
@@ -59,7 +63,7 @@ func (s *Service) generateAccessToken(userID string) (string, error) {
 }
 
 // Generate refresh token
-func (s *Service) generateRefreshToken(ctx context.Context, userID string) (string, error) {
+func (s *Service) GenerateRefreshToken(ctx context.Context, userID string) (string, error) {
 	token := uuid.NewString()
 	rt := &RefreshToken{
 		Token:     token,
@@ -69,4 +73,17 @@ func (s *Service) generateRefreshToken(ctx context.Context, userID string) (stri
 	}
 	err := s.repo.SaveRefreshToken(ctx, rt)
 	return token, err
+}
+
+func (s *Service) VerifyRefreshToken(ctx context.Context, token string) (string, error) {
+	rt, err := s.repo.FindRefreshToken(ctx, token)
+	if err != nil {
+		return "", errors.New("invalid refresh token")
+	}
+
+	if rt.Revoked || time.Now().After(rt.ExpiresAt) {
+		return "", errors.New("refresh token expired or revoked")
+	}
+
+	return rt.UserID, nil
 }
