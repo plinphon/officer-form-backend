@@ -26,7 +26,9 @@ func main() {
 	usersCol := database.Collection("users")
 	refreshTokensCol := database.Collection("refresh_tokens")
 
+	formsCol := database.Collection("forms")
+
 	jwtSecret := os.Getenv("JWT_SECRET")
 
-	server.RunServer(usersCol, refreshTokensCol, jwtSecret)
+	server.RunServer(usersCol, refreshTokensCol, formsCol, jwtSecret)
 }

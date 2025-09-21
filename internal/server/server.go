@@ -7,20 +7,24 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 
+	"github.com/plinphon/officer-form-backend/internal/api/form"
 	"github.com/plinphon/officer-form-backend/internal/auth"
 	"github.com/plinphon/officer-form-backend/internal/middleware"
 
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
-func RunServer(usersCol, refreshTokenCol *mongo.Collection, jwtSecret string) {
+func RunServer(usersCol, refreshTokenCol, formsCol *mongo.Collection, jwtSecret string) {
 
-	repo := auth.NewRepository(
-		usersCol,
-		refreshTokenCol,
-	)
-	service := auth.NewService(repo, jwtSecret, 15*time.Minute)
-	handler := auth.NewHandler(service)
+	// --- Auth setup ---
+	authRepo := auth.NewRepository(usersCol, refreshTokenCol)
+	authService := auth.NewService(authRepo, jwtSecret, 15*time.Minute)
+	authHandler := auth.NewHandler(authService)
+
+	// --- Form setup ---
+	formRepo := form.NewRepository(formsCol)
+	formService := form.NewService(formRepo)
+	formHandler := form.NewHandler(formService)
 
 	r := gin.Default()
 
@@ -33,14 +37,22 @@ func RunServer(usersCol, refreshTokenCol *mongo.Collection, jwtSecret string) {
 		MaxAge:           12 * time.Hour,
 	}))
 
+	// --- Auth routes ---
 	authRoutes := r.Group("/auth")
 	{
-		authRoutes.POST("/register", handler.Register)
-		authRoutes.POST("/login", handler.Login)
+		authRoutes.POST("/register", authHandler.Register)
+		authRoutes.POST("/login", authHandler.Login)
+		authRoutes.GET("/me", middleware.JWTMiddleware(jwtSecret), authHandler.Me)
+		authRoutes.POST("/refresh", authHandler.Refresh)
+	}
 
-		authRoutes.GET("/me", middleware.JWTMiddleware(jwtSecret), handler.Me)
-
-		authRoutes.POST("/refresh", handler.Refresh)
+	// --- Form routes (protected by JWT) ---
+	apiRoutes := r.Group("/api")
+	formRoutes := apiRoutes.Group("/form")
+	formRoutes.Use(middleware.JWTMiddleware(jwtSecret))
+	{
+		formRoutes.POST("", formHandler.SubmitForm)
+		formRoutes.GET("", formHandler.GetFormsByUser)
 	}
 
 	log.Println("Server running at http://localhost:8080")
