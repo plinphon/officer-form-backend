@@ -18,7 +18,7 @@ func NewRepository(formCol *mongo.Collection) *Repository {
 }
 
 func (r *Repository) GetFormsByUser(ctx context.Context, userID string) ([]Form, error) {
-	filter := bson.M{"userID": userID}
+	filter := bson.M{"userid": userID}
 	cursor, err := r.formCollection.Find(ctx, filter)
 	if err != nil {
 		return nil, err

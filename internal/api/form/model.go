@@ -3,9 +3,9 @@ package form
 import "time"
 
 type Form struct {
-	ID          string    `json:"id"`
-	FormType    string    `json:"formType"`
-	UserID      string    `json:"userId"`
-	Responses   any       `json:"responses"`
-	SubmittedAt time.Time `json:"submittedAt"`
+	ID          string    `bson:"_id" json:"id"`
+	FormType    string    `bson:"formtype" json:"formType"`
+	UserID      string    `bson:"userid" json:"userId"`
+	Responses   any       `bson:"responses" json:"responses"`
+	SubmittedAt time.Time `bson:"submittedat" json:"submittedAt"`
 }
