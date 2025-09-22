@@ -21,6 +21,21 @@ func (s *Service) GetFormsByUser(ctx context.Context, userID string) ([]Form, er
 	return s.repo.GetFormsByUser(ctx, userID)
 }
 
+func (s *Service) GetForm(ctx context.Context, userID, formID string) (*Form, error) {
+	if userID == "" || formID == "" {
+		return nil, errors.New("userID and formID cannot be empty")
+	}
+
+	form, err := s.repo.GetFormFromID(ctx, userID, formID)
+	if err != nil {
+		return nil, err
+	}
+	if form == nil {
+		return nil, errors.New("form not found")
+	}
+	return form, nil
+}
+
 func (s *Service) CreateForm(ctx context.Context, form Form) error {
 	if form.UserID == "" {
 		return errors.New("form must have a userID")

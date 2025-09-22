@@ -53,6 +53,32 @@ func (h *Handler) GetFormsByUser(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"forms": forms})
 }
 
+func (h *Handler) GetForm(c *gin.Context) {
+	userID, exists := c.Get("userID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	formID := c.Param("formID")
+	if formID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "formID is required"})
+		return
+	}
+
+	form, err := h.service.GetForm(c.Request.Context(), userID.(string), formID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	if form == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "form not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"form": form})
+}
+
 func (h *Handler) UpdateForm(c *gin.Context) {
 	userID, exists := c.Get("userID")
 	if !exists {

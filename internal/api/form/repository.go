@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
@@ -33,6 +34,29 @@ func (r *Repository) GetFormsByUser(ctx context.Context, userID string) ([]Form,
 	return forms, nil
 }
 
+func (r *Repository) GetFormFromID(ctx context.Context, userID string, formID string) (*Form, error) {
+	objID, err := primitive.ObjectIDFromHex(formID)
+	if err != nil {
+		return nil, err // invalid ObjectID format
+	}
+
+	filter := bson.M{
+		"userid": userID,
+		"_id":    objID,
+	}
+
+	var form Form
+	err = r.formCollection.FindOne(ctx, filter).Decode(&form)
+	if err != nil {
+		if err == mongo.ErrNoDocuments {
+			return nil, nil //no form found
+		}
+		return nil, err
+	}
+
+	return &form, nil
+}
+
 func (r *Repository) CreateForm(ctx context.Context, form Form) error {
 	_, err := r.formCollection.InsertOne(ctx, form)
 	if err != nil {
@@ -42,21 +66,22 @@ func (r *Repository) CreateForm(ctx context.Context, form Form) error {
 }
 
 func (r *Repository) UpdateForm(ctx context.Context, form Form) error {
-	userID, ok := ctx.Value("userId").(string)
-	if !ok || userID == "" {
-		return errors.New("unauthorized: user ID missing in context")
+	objID, err := primitive.ObjectIDFromHex(form.ID)
+	if err != nil {
+		return err // invalid ObjectID format
 	}
 
-	form.UserID = userID
+	if form.UserID == "" {
+		return errors.New("unauthorized: user ID missing")
+	}
 
 	filter := bson.M{
-		"_id":      form.ID,
-		"userid":   userID,
-		"formtype": form.FormType,
+		"_id":    objID,
+		"userid": form.UserID,
 	}
 
 	var existing Form
-	err := r.formCollection.FindOne(ctx, filter).Decode(&existing)
+	err = r.formCollection.FindOne(ctx, filter).Decode(&existing)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return errors.New("form not found")
