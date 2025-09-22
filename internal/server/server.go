@@ -53,6 +53,7 @@ func RunServer(usersCol, refreshTokenCol, formsCol *mongo.Collection, jwtSecret 
 	{
 		formRoutes.POST("", formHandler.SubmitForm)
 		formRoutes.GET("", formHandler.GetFormsByUser)
+		formRoutes.PUT("/:id", formHandler.UpdateForm)
 	}
 
 	log.Println("Server running at http://localhost:8080")

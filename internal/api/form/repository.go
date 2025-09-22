@@ -2,6 +2,7 @@ package form
 
 import (
 	"context"
+	"errors"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -37,5 +38,43 @@ func (r *Repository) CreateForm(ctx context.Context, form Form) error {
 	if err != nil {
 		return err
 	}
+	return nil
+}
+
+func (r *Repository) UpdateForm(ctx context.Context, form Form) error {
+	userID, ok := ctx.Value("userId").(string)
+	if !ok || userID == "" {
+		return errors.New("unauthorized: user ID missing in context")
+	}
+
+	form.UserID = userID
+
+	filter := bson.M{
+		"_id":      form.ID,
+		"userid":   userID,
+		"formtype": form.FormType,
+	}
+
+	var existing Form
+	err := r.formCollection.FindOne(ctx, filter).Decode(&existing)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return errors.New("form not found")
+		}
+		return err
+	}
+
+	update := bson.M{
+		"$set": bson.M{
+			"responses": form.Responses,
+			"updatedat": form.UpdatedAt,
+		},
+	}
+
+	_, err = r.formCollection.UpdateOne(ctx, filter, update)
+	if err != nil {
+		return err
+	}
+
 	return nil
 }

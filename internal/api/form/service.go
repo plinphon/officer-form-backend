@@ -3,6 +3,7 @@ package form
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 type Service struct {
@@ -27,5 +28,26 @@ func (s *Service) CreateForm(ctx context.Context, form Form) error {
 	if form.FormType == "" {
 		return errors.New("form must have a formType")
 	}
+
+	now := time.Now()
+	form.SubmittedAt = now
+	form.UpdatedAt = now
+
 	return s.repo.CreateForm(ctx, form)
+}
+
+func (s *Service) UpdateForm(ctx context.Context, form Form) error {
+	if form.UserID == "" {
+		return errors.New("form must have a userID")
+	}
+	if form.FormType == "" {
+		return errors.New("form must have a formType")
+	}
+	if form.ID == "" {
+		return errors.New("form must have a ID")
+	}
+
+	form.UpdatedAt = time.Now()
+
+	return s.repo.UpdateForm(ctx, form)
 }
